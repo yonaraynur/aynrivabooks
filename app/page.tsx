@@ -7,9 +7,6 @@ type Book = {
   id: number;
   slug: string;
   title: string;
-  cover_url: string | null;
-  background_video_url: string | null;
-  description: string | null;
 };
 
 export default function Home() {
@@ -24,9 +21,7 @@ export default function Home() {
 
       const { data, error } = await supabase
         .from("books")
-        .select(
-          "id, slug, title, cover_url, background_video_url, description"
-        )
+        .select("id, slug, title")
         .order("id", { ascending: true });
 
       if (error) {
@@ -58,7 +53,10 @@ export default function Home() {
           playsInline
           className="h-full w-full object-cover"
         >
-          <source src="/videos/home.mp4" type="video/mp4" />
+          <source
+            src="/videos/home.mp4"
+            type="video/mp4"
+          />
         </video>
 
         <div className="absolute inset-0 bg-black/65" />
@@ -167,7 +165,7 @@ export default function Home() {
               </div>
             )}
 
-            {/* SUPABASE HATASI */}
+            {/* HATA */}
             {!loading && errorMessage && (
               <div className="rounded-xl border border-red-500/30 bg-red-950/30 p-8">
                 <p className="font-semibold text-red-300">
@@ -181,73 +179,60 @@ export default function Home() {
             )}
 
             {/* KİTAP YOK */}
-            {!loading && !errorMessage && books.length === 0 && (
-              <div className="rounded-xl border border-white/10 bg-white/5 p-8">
-                <p className="text-gray-400">
-                  Henüz kitap eklenmemiş.
-                </p>
-              </div>
-            )}
+            {!loading &&
+              !errorMessage &&
+              books.length === 0 && (
+                <div className="rounded-xl border border-white/10 bg-white/5 p-8">
+                  <p className="text-gray-400">
+                    Henüz kitap eklenmemiş.
+                  </p>
+                </div>
+              )}
 
             {/* KİTAPLAR */}
-            {!loading && !errorMessage && books.length > 0 && (
-              <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
+            {!loading &&
+              !errorMessage &&
+              books.length > 0 && (
+                <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
 
-                {books.map((book) => (
-                  <article
-                    key={book.id}
-                    className="overflow-hidden rounded-2xl border border-white/10 bg-[#111114]/90"
-                  >
+                  {books.map((book) => (
+                    <article
+                      key={book.id}
+                      className="overflow-hidden rounded-2xl border border-white/10 bg-[#111114]/90"
+                    >
 
-                    {/* KAPAK */}
-                    <div className="h-[430px] bg-[#18181b]">
+                      {/* KAPAK ALANI */}
+                      <div className="flex h-[430px] items-center justify-center bg-[#18181b]">
+                        <p className="px-6 text-center text-2xl font-semibold text-gray-300">
+                          {book.title}
+                        </p>
+                      </div>
 
-                      {book.cover_url ? (
-                        <img
-                          src={book.cover_url}
-                          alt={book.title}
-                          className="h-full w-full object-cover"
-                        />
-                      ) : (
-                        <div className="flex h-full items-center justify-center">
-                          <p className="text-sm tracking-[0.3em] text-gray-600">
-                            KAPAK
-                          </p>
-                        </div>
-                      )}
+                      {/* BİLGİLER */}
+                      <div className="p-6">
 
-                    </div>
+                        <p className="text-xs uppercase tracking-widest text-gray-500">
+                          Kitap
+                        </p>
 
-                    {/* BİLGİLER */}
-                    <div className="p-6">
+                        <h3 className="mt-2 text-2xl font-semibold">
+                          {book.title}
+                        </h3>
 
-                      <p className="text-xs uppercase tracking-widest text-gray-500">
-                        Kitap
-                      </p>
+                        <a
+                          href={`/kitap/${book.slug}`}
+                          className="mt-6 inline-block text-sm font-semibold transition hover:text-gray-300"
+                        >
+                          Kitabı incele →
+                        </a>
 
-                      <h3 className="mt-2 text-2xl font-semibold">
-                        {book.title}
-                      </h3>
+                      </div>
 
-                      <p className="mt-3 text-sm leading-6 text-gray-400">
-                        {book.description ||
-                          "Kitabın açıklaması yakında burada yer alacak."}
-                      </p>
+                    </article>
+                  ))}
 
-                      <a
-                        href={`/kitap/${book.slug}`}
-                        className="mt-6 inline-block text-sm font-semibold transition hover:text-gray-300"
-                      >
-                        Kitabı incele →
-                      </a>
-
-                    </div>
-
-                  </article>
-                ))}
-
-              </div>
-            )}
+                </div>
+              )}
 
           </div>
         </section>
