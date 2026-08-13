@@ -14,20 +14,33 @@ type Book = {
 
 export default function Home() {
   const [books, setBooks] = useState<Book[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [errorMessage, setErrorMessage] = useState("");
 
   useEffect(() => {
     async function loadBooks() {
+      setLoading(true);
+      setErrorMessage("");
+
       const { data, error } = await supabase
         .from("books")
-        .select("*")
+        .select(
+          "id, slug, title, cover_url, background_video_url, description"
+        )
         .order("id", { ascending: true });
 
       if (error) {
-        console.log(error);
+        console.error("BOOKS ERROR:", error);
+        setErrorMessage(error.message);
+        setBooks([]);
+        setLoading(false);
         return;
       }
 
+      console.log("BOOKS:", data);
+
       setBooks(data ?? []);
+      setLoading(false);
     }
 
     loadBooks();
@@ -45,10 +58,7 @@ export default function Home() {
           playsInline
           className="h-full w-full object-cover"
         >
-          <source
-            src="/videos/home.mp4"
-            type="video/mp4"
-          />
+          <source src="/videos/home.mp4" type="video/mp4" />
         </video>
 
         <div className="absolute inset-0 bg-black/65" />
@@ -99,7 +109,6 @@ export default function Home() {
 
         {/* ANA BÖLÜM */}
         <section className="flex min-h-[85vh] items-center px-6 py-32">
-
           <div className="mx-auto w-full max-w-6xl">
 
             <p className="mb-5 text-sm uppercase tracking-[0.5em] text-gray-300">
@@ -132,7 +141,6 @@ export default function Home() {
             </a>
 
           </div>
-
         </section>
 
         {/* KİTAPLAR */}
@@ -140,7 +148,6 @@ export default function Home() {
           id="kitaplar"
           className="border-t border-white/10 bg-black/75 px-6 py-24 backdrop-blur-sm"
         >
-
           <div className="mx-auto max-w-6xl">
 
             <p className="mb-3 text-xs uppercase tracking-[0.4em] text-gray-400">
@@ -151,23 +158,48 @@ export default function Home() {
               Kitaplar
             </h2>
 
-            {books.length === 0 ? (
-              <p className="text-gray-400">
-                Henüz kitap eklenmemiş.
-              </p>
-            ) : (
+            {/* YÜKLENİYOR */}
+            {loading && (
+              <div className="rounded-xl border border-white/10 bg-white/5 p-8">
+                <p className="text-gray-400">
+                  Kitaplar yükleniyor...
+                </p>
+              </div>
+            )}
 
+            {/* SUPABASE HATASI */}
+            {!loading && errorMessage && (
+              <div className="rounded-xl border border-red-500/30 bg-red-950/30 p-8">
+                <p className="font-semibold text-red-300">
+                  Kitaplar yüklenirken bir hata oluştu.
+                </p>
+
+                <p className="mt-3 text-sm text-red-200/70">
+                  {errorMessage}
+                </p>
+              </div>
+            )}
+
+            {/* KİTAP YOK */}
+            {!loading && !errorMessage && books.length === 0 && (
+              <div className="rounded-xl border border-white/10 bg-white/5 p-8">
+                <p className="text-gray-400">
+                  Henüz kitap eklenmemiş.
+                </p>
+              </div>
+            )}
+
+            {/* KİTAPLAR */}
+            {!loading && !errorMessage && books.length > 0 && (
               <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
 
                 {books.map((book) => (
-
                   <article
                     key={book.id}
                     className="overflow-hidden rounded-2xl border border-white/10 bg-[#111114]/90"
                   >
 
                     {/* KAPAK */}
-
                     <div className="h-[430px] bg-[#18181b]">
 
                       {book.cover_url ? (
@@ -187,7 +219,6 @@ export default function Home() {
                     </div>
 
                     {/* BİLGİLER */}
-
                     <div className="p-6">
 
                       <p className="text-xs uppercase tracking-widest text-gray-500">
@@ -213,15 +244,12 @@ export default function Home() {
                     </div>
 
                   </article>
-
                 ))}
 
               </div>
-
             )}
 
           </div>
-
         </section>
 
         {/* HAKKINDA */}
@@ -229,7 +257,6 @@ export default function Home() {
           id="hakkinda"
           className="border-t border-white/10 bg-black/85 px-6 py-24"
         >
-
           <div className="mx-auto max-w-3xl text-center">
 
             <p className="text-xs uppercase tracking-[0.4em] text-gray-500">
@@ -246,7 +273,6 @@ export default function Home() {
             </p>
 
           </div>
-
         </section>
 
         {/* İLETİŞİM */}
@@ -254,7 +280,6 @@ export default function Home() {
           id="iletisim"
           className="border-t border-white/10 bg-black/90 px-6 py-20"
         >
-
           <div className="mx-auto max-w-6xl">
 
             <p className="text-xs uppercase tracking-[0.4em] text-gray-500">
@@ -270,12 +295,10 @@ export default function Home() {
             </p>
 
           </div>
-
         </section>
 
         {/* ALT KISIM */}
         <footer className="border-t border-white/10 bg-black px-6 py-8">
-
           <div className="mx-auto flex max-w-6xl justify-between text-sm text-gray-600">
 
             <p>
@@ -287,11 +310,9 @@ export default function Home() {
             </p>
 
           </div>
-
         </footer>
 
       </div>
-
     </main>
   );
 }
