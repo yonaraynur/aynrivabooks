@@ -20,6 +20,15 @@ type Chapter = {
   title: string;
 };
 
+type Comment = {
+  id: number;
+  content: string;
+  book_slug: string;
+  chapter_slug: string | null;
+  created_at?: string;
+  [key: string]: unknown;
+};
+
 export default function BookPage() {
   const params = useParams();
   const slug = params.slug as string;
@@ -27,9 +36,13 @@ export default function BookPage() {
   const [book, setBook] = useState<Book | null>(null);
   const [chapters, setChapters] = useState<Chapter[]>([]);
   const [comment, setComment] = useState("");
-  const [comments, setComments] = useState<any[]>([]);
+  const [comments, setComments] = useState<Comment[]>([]);
   const [loading, setLoading] = useState(false);
   const [pageLoading, setPageLoading] = useState(true);
+
+  // =========================
+  // KİTABI GETİR
+  // =========================
 
   async function getBook() {
     const { data, error } = await supabase
@@ -38,10 +51,17 @@ export default function BookPage() {
       .eq("slug", slug)
       .single();
 
-    if (!error) {
-      setBook(data);
+    if (error) {
+      console.error("Kitap yüklenemedi:", error);
+      return;
     }
+
+    setBook(data);
   }
+
+  // =========================
+  // BÖLÜMLERİ GETİR
+  // =========================
 
   async function getChapters() {
     const { data, error } = await supabase
@@ -52,10 +72,17 @@ export default function BookPage() {
         ascending: true,
       });
 
-    if (!error) {
-      setChapters(data || []);
+    if (error) {
+      console.error("Bölümler yüklenemedi:", error);
+      return;
     }
+
+    setChapters(data || []);
   }
+
+  // =========================
+  // YORUMLARI GETİR
+  // =========================
 
   async function getComments() {
     const { data, error } = await supabase
@@ -66,10 +93,17 @@ export default function BookPage() {
         ascending: false,
       });
 
-    if (!error) {
-      setComments(data || []);
+    if (error) {
+      console.error("Yorumlar yüklenemedi:", error);
+      return;
     }
+
+    setComments((data || []) as Comment[]);
   }
+
+  // =========================
+  // YORUM EKLE
+  // =========================
 
   async function addComment() {
     if (!comment.trim()) return;
@@ -88,16 +122,24 @@ export default function BookPage() {
       alert("Yorum eklenemedi: " + error.message);
     } else {
       setComment("");
+
+      // Yeni yorum eklendikten sonra listeyi yenile
       await getComments();
     }
 
     setLoading(false);
   }
 
+  // =========================
+  // SAYFAYI YÜKLE
+  // =========================
+
   useEffect(() => {
     if (!slug) return;
 
     async function loadPage() {
+      setPageLoading(true);
+
       await Promise.all([
         getBook(),
         getChapters(),
@@ -107,8 +149,59 @@ export default function BookPage() {
       setPageLoading(false);
     }
 
-    loadPage();
+    void loadPage();
   }, [slug]);
+
+  // =========================
+  // YORUMLARI CANLI TAKİP ET
+  // =========================
+
+  useEffect(() => {
+    if (!slug) return;
+
+    const channel = supabase
+      .channel(`comments-${slug}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "comments",
+          filter: `book_slug=eq.${slug}`,
+        },
+        async () => {
+          // Admin yorum eklediğinde veya sildiğinde
+          // okur tarafındaki listeyi tekrar çek
+          await getComments();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [slug]);
+
+  // =========================
+  // SAYFAYA GERİ DÖNÜLDÜĞÜNDE
+  // YORUMLARI YENİLE
+  // =========================
+
+  useEffect(() => {
+    function handleFocus() {
+      void getComments();
+    }
+
+    window.addEventListener("focus", handleFocus);
+
+    return () => {
+      window.removeEventListener("focus", handleFocus);
+    };
+  }, [slug]);
+
+  // =========================
+  // YÜKLENİYOR
+  // =========================
 
   if (pageLoading) {
     return (
@@ -119,6 +212,10 @@ export default function BookPage() {
       </main>
     );
   }
+
+  // =========================
+  // KİTAP BULUNAMADI
+  // =========================
 
   if (!book) {
     return (
@@ -136,6 +233,10 @@ export default function BookPage() {
       </main>
     );
   }
+
+  // =========================
+  // SAYFA
+  // =========================
 
   return (
     <main className="min-h-screen bg-black p-8 text-white">
@@ -247,7 +348,7 @@ export default function BookPage() {
                 !e.shiftKey
               ) {
                 e.preventDefault();
-                addComment();
+                void addComment();
               }
             }}
             placeholder="Yorumunu yaz..."
@@ -255,7 +356,8 @@ export default function BookPage() {
           />
 
           <button
-            onClick={addComment}
+            type="button"
+            onClick={() => void addComment()}
             disabled={loading}
             className="mt-3 rounded-xl bg-white px-5 py-3 font-semibold text-black"
           >
@@ -263,6 +365,8 @@ export default function BookPage() {
               ? "Gönderiliyor..."
               : "Yorum Yap"}
           </button>
+
+          {/* YORUM LİSTESİ */}
 
           <div className="mt-8 space-y-4">
 
@@ -276,7 +380,19 @@ export default function BookPage() {
                   key={item.id}
                   className="rounded-xl border border-white/10 p-4"
                 >
-                  {item.content}
+
+                  <p className="whitespace-pre-wrap break-words">
+                    {item.content}
+                  </p>
+
+                  {item.created_at && (
+                    <p className="mt-2 text-xs text-gray-500">
+                      {new Date(
+                        item.created_at
+                      ).toLocaleString("tr-TR")}
+                    </p>
+                  )}
+
                 </div>
               ))
             )}

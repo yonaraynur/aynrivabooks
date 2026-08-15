@@ -7,6 +7,7 @@ type Book = {
   id: number;
   slug: string;
   title: string;
+  cover_url: string | null;
 };
 
 export default function Home() {
@@ -21,7 +22,7 @@ export default function Home() {
 
       const { data, error } = await supabase
         .from("books")
-        .select("id, slug, title")
+        .select("id, slug, title, cover_url")
         .order("id", { ascending: true });
 
       if (error) {
@@ -34,11 +35,11 @@ export default function Home() {
 
       console.log("BOOKS:", data);
 
-      setBooks(data ?? []);
+      setBooks((data ?? []) as Book[]);
       setLoading(false);
     }
 
-    loadBooks();
+    void loadBooks();
   }, []);
 
   return (
@@ -114,16 +115,16 @@ export default function Home() {
             </p>
 
             <h2 className="max-w-4xl text-5xl font-bold leading-tight md:text-7xl">
-              Hikâyelerin
+              Hikâyelerimi
               <br />
 
               <span className="text-gray-300">
-                henüz anlatılmamış
+                anlattığım
               </span>
 
               <br />
 
-              dünyasına hoş geldin.
+              dünyama hoş geldin.
             </h2>
 
             <p className="mt-8 max-w-xl text-lg leading-8 text-gray-300">
@@ -198,14 +199,26 @@ export default function Home() {
                   {books.map((book) => (
                     <article
                       key={book.id}
-                      className="overflow-hidden rounded-2xl border border-white/10 bg-[#111114]/90"
+                      className="overflow-hidden rounded-2xl border border-white/10 bg-[#111114]/90 transition duration-300 hover:-translate-y-1 hover:border-white/20"
                     >
 
-                      {/* KAPAK ALANI */}
-                      <div className="flex h-[430px] items-center justify-center bg-[#18181b]">
-                        <p className="px-6 text-center text-2xl font-semibold text-gray-300">
-                          {book.title}
-                        </p>
+                      {/* KAPAK */}
+                      <div className="h-[430px] overflow-hidden bg-[#18181b]">
+
+                        {book.cover_url ? (
+                          <img
+                            src={book.cover_url}
+                            alt={`${book.title} kitap kapağı`}
+                            className="h-full w-full object-cover transition duration-500 hover:scale-105"
+                          />
+                        ) : (
+                          <div className="flex h-full items-center justify-center p-6">
+                            <p className="text-center text-2xl font-semibold text-gray-400">
+                              {book.title}
+                            </p>
+                          </div>
+                        )}
+
                       </div>
 
                       {/* BİLGİLER */}
