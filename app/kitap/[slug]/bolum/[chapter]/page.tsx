@@ -2,64 +2,67 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 
 type Chapter = {
   id: number;
   book_slug: string;
+  chapter_slug: string;
   chapter_number: number;
   title: string;
   content: string;
 };
 
-export default function ChapterPage({
-  params,
-}: {
-  params: Promise<{
-    slug: string;
-    chapter: string;
-  }>;
-}) {
-  const [chapter, setChapter] = useState<Chapter | null>(null);
-  const [bookSlug, setBookSlug] = useState("");
+export default function ChapterPage() {
+  const params = useParams();
 
+  const slug =
+    typeof params.slug === "string"
+      ? params.slug
+      : Array.isArray(params.slug)
+      ? params.slug[0]
+      : "";
+
+  const chapterSlug =
+    typeof params.chapter === "string"
+      ? params.chapter
+      : Array.isArray(params.chapter)
+      ? params.chapter[0]
+      : "";
+
+  const [chapter, setChapter] = useState<Chapter | null>(null);
   const [comment, setComment] = useState("");
   const [comments, setComments] = useState<any[]>([]);
-
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
 
+  // =========================
+  // BÖLÜMÜ VE YORUMLARI ÇEK
+  // =========================
+
   useEffect(() => {
+    if (!slug || !chapterSlug) return;
+
     async function loadPage() {
-      const { slug, chapter: chapterNumber } = await params;
+      setLoading(true);
 
-      const number = Number(chapterNumber);
+      const { data: chapterData, error: chapterError } =
+        await supabase
+          .from("chapters")
+          .select("*")
+          .eq("book_slug", slug)
+          .eq("chapter_slug", chapterSlug)
+          .maybeSingle();
 
-      setBookSlug(slug);
-
-      if (!slug || Number.isNaN(number)) {
+      if (chapterError) {
+        console.error("CHAPTER ERROR:", chapterError);
         setChapter(null);
         setLoading(false);
         return;
       }
 
-      // =========================
-      // BÖLÜMÜ BUL
-      // =========================
-
-      const {
-        data: chapterData,
-        error: chapterError,
-      } = await supabase
-        .from("chapters")
-        .select("*")
-        .eq("book_slug", slug)
-        .eq("chapter_number", number)
-        .single();
-
-      if (chapterError || !chapterData) {
-        console.error("CHAPTER ERROR:", chapterError);
-
+      if (!chapterData) {
         setChapter(null);
         setLoading(false);
         return;
@@ -71,19 +74,15 @@ export default function ChapterPage({
       // YORUMLARI ÇEK
       // =========================
 
-      const chapterSlug = `${slug}-${number}`;
-
-      const {
-        data: commentData,
-        error: commentError,
-      } = await supabase
-        .from("comments")
-        .select("*")
-        .eq("book_slug", slug)
-        .eq("chapter_slug", chapterSlug)
-        .order("created_at", {
-          ascending: false,
-        });
+      const { data: commentData, error: commentError } =
+        await supabase
+          .from("comments")
+          .select("*")
+          .eq("book_slug", slug)
+          .eq("chapter_slug", chapterSlug)
+          .order("created_at", {
+            ascending: false,
+          });
 
       if (commentError) {
         console.error("COMMENTS ERROR:", commentError);
@@ -94,26 +93,22 @@ export default function ChapterPage({
     }
 
     void loadPage();
-  }, [params]);
+  }, [slug, chapterSlug]);
 
   // =========================
   // YORUM EKLE
   // =========================
 
   async function addComment() {
-    if (!comment.trim() || !chapter) {
-      return;
-    }
+    if (!comment.trim() || !chapter) return;
 
     setSending(true);
-
-    const chapterSlug = `${bookSlug}-${chapter.chapter_number}`;
 
     const { error } = await supabase
       .from("comments")
       .insert({
         content: comment.trim(),
-        book_slug: bookSlug,
+        book_slug: slug,
         chapter_slug: chapterSlug,
       });
 
@@ -125,7 +120,7 @@ export default function ChapterPage({
       const { data } = await supabase
         .from("comments")
         .select("*")
-        .eq("book_slug", bookSlug)
+        .eq("book_slug", slug)
         .eq("chapter_slug", chapterSlug)
         .order("created_at", {
           ascending: false,
@@ -162,7 +157,7 @@ export default function ChapterPage({
           </h1>
 
           <Link
-            href={`/kitap/${bookSlug}`}
+            href={`/kitap/${slug}`}
             className="mt-6 inline-block rounded-xl bg-white px-5 py-3 font-semibold text-black"
           >
             ← Kitaba Dön
@@ -178,24 +173,23 @@ export default function ChapterPage({
 
   return (
     <main className="min-h-screen bg-[#0b0b0d] px-6 py-12 text-white">
+
       <article className="mx-auto max-w-3xl">
 
-        {/* GERİ DÖN */}
+        {/* KİTABA DÖN */}
 
         <Link
-          href={`/kitap/${bookSlug}`}
+          href={`/kitap/${slug}`}
           className="text-sm text-gray-400 transition hover:text-white"
         >
           ← Bölümlere Dön
         </Link>
 
-        {/* BÖLÜM NUMARASI */}
+        {/* BAŞLIK */}
 
         <p className="mt-10 text-sm text-gray-500">
           Bölüm {chapter.chapter_number}
         </p>
-
-        {/* BAŞLIK */}
 
         <h1 className="mt-2 text-4xl font-bold md:text-5xl">
           {chapter.title}
@@ -220,7 +214,9 @@ export default function ChapterPage({
 
           {chapter.chapter_number > 1 ? (
             <Link
-              href={`/kitap/${bookSlug}/${chapter.chapter_number - 1}`}
+              href={`/kitap/${slug}/bolum/${slug}-bolum-${
+                chapter.chapter_number - 1
+              }`}
               className="rounded-xl border border-white/10 px-5 py-3 font-semibold transition hover:bg-white hover:text-black"
             >
               ← Önceki Bölüm
@@ -232,7 +228,7 @@ export default function ChapterPage({
           {/* BÖLÜMLER */}
 
           <Link
-            href={`/kitap/${bookSlug}`}
+            href={`/kitap/${slug}`}
             className="rounded-xl border border-white/10 px-5 py-3 transition hover:bg-white hover:text-black"
           >
             Bölümler
@@ -241,7 +237,9 @@ export default function ChapterPage({
           {/* SONRAKİ */}
 
           <Link
-            href={`/kitap/${bookSlug}/${chapter.chapter_number + 1}`}
+            href={`/kitap/${slug}/bolum/${slug}-bolum-${
+              chapter.chapter_number + 1
+            }`}
             className="rounded-xl bg-white px-5 py-3 font-semibold text-black transition hover:bg-gray-200"
           >
             Sonraki Bölüm →
@@ -263,9 +261,14 @@ export default function ChapterPage({
 
           <textarea
             value={comment}
-            onChange={(e) => setComment(e.target.value)}
+            onChange={(e) =>
+              setComment(e.target.value)
+            }
             onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) {
+              if (
+                e.key === "Enter" &&
+                !e.shiftKey
+              ) {
                 e.preventDefault();
                 void addComment();
               }
@@ -281,7 +284,9 @@ export default function ChapterPage({
             disabled={sending}
             className="mt-3 rounded-xl bg-white px-5 py-3 font-semibold text-black transition hover:bg-gray-200 disabled:opacity-50"
           >
-            {sending ? "Gönderiliyor..." : "Yorum Yap"}
+            {sending
+              ? "Gönderiliyor..."
+              : "Yorum Yap"}
           </button>
 
           {/* YORUMLAR */}
@@ -310,6 +315,7 @@ export default function ChapterPage({
         </section>
 
       </article>
+
     </main>
   );
 }
